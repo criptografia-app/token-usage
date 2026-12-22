@@ -230,6 +230,24 @@ them — a report that quietly under-counts is worse than no report.
 Roadmap items are intentions, not commitments or dates. Issues and PRs that
 move them forward are very welcome.
 
+## Run with Docker
+
+Nothing to install locally. Every push to `main` publishes a multi-arch image
+(amd64 and arm64) that runs as a non-root user and needs no network access:
+
+- `ghcr.io/criptografia-app/token-usage`
+- `criptografia/token-usage` on Docker Hub
+
+Tags: `latest` (main), `X.Y.Z` and `X.Y` for release tags, `sha-<short>` for each commit.
+
+```bash
+# report on a usage log, fail if it cost more than $25
+docker run --rm --network none -v "$PWD:/work:ro" ghcr.io/criptografia-app/token-usage usage.jsonl --budget 25
+```
+
+The unit tests also run inside Docker: `docker build --target test .`
+(CI runs them on every push and pull request, then smoke-tests the image).
+
 ## FAQ
 
 **Do I need an account, API key or telemetry opt-out?**
