@@ -9,7 +9,7 @@
 <p align="center"><strong>Which agent, feature or PR burned the budget?</strong><br>
 Turn LLM usage logs into cost by model, agent, feature and PR — with a budget gate for CI, before the invoice arrives.</p>
 
-<p align="center">![status: beta · pre-revenue](https://img.shields.io/badge/status-beta%20%C2%B7%20pre-revenue-e09040?style=flat-square&labelColor=04060a) ![GitHub Action: ready](https://img.shields.io/badge/GitHub%20Action-ready-F7C948?style=flat-square&labelColor=04060a) ![python: stdlib only](https://img.shields.io/badge/python-stdlib%20only-3776AB?style=flat-square&labelColor=04060a) ![gate: budget exit code](https://img.shields.io/badge/gate-budget%20exit%20code-19f59a?style=flat-square&labelColor=04060a) ![license: MIT](https://img.shields.io/badge/license-MIT-c8a448?style=flat-square&labelColor=04060a)</p>
+<p align="center"><img alt="status: beta · pre-revenue" src="https://img.shields.io/badge/status-beta%20%C2%B7%20pre-revenue-e09040?style=flat-square&labelColor=04060a"> <img alt="GitHub Action: ready" src="https://img.shields.io/badge/GitHub%20Action-ready-F7C948?style=flat-square&labelColor=04060a"> <img alt="python: stdlib only" src="https://img.shields.io/badge/python-stdlib%20only-3776AB?style=flat-square&labelColor=04060a"> <img alt="gate: budget exit code" src="https://img.shields.io/badge/gate-budget%20exit%20code-19f59a?style=flat-square&labelColor=04060a"> <img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-c8a448?style=flat-square&labelColor=04060a"></p>
 
 <p align="center">
   <a href="https://criptografia.app"><strong>criptografia.app</strong></a> ·
