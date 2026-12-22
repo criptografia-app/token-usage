@@ -71,6 +71,39 @@ class TestTokenUsage(unittest.TestCase):
         self.assertIn("LLM token usage report", out.getvalue())
         self.assertIn("By PR", out.getvalue())
 
+    def test_dated_and_prefixed_model_names_are_priced(self):
+        pricing = tu.load_pricing(None)
+        for name, key in (("claude-sonnet-4-20250514", "claude-sonnet-4"),
+                          ("gpt-4o-2024-08-06", "gpt-4o"),
+                          ("openai/gpt-4o-mini", "gpt-4o-mini"),
+                          ("gpt-4.1-mini-2025-04-14", "gpt-4.1-mini"),
+                          ("gpt-4o-mini-audio-preview", "gpt-4o-mini")):
+            self.assertEqual(tu.resolve_model(name, pricing), key, name)
+        self.assertIsNone(tu.resolve_model("mystery-1", pricing))
+        rec = [tu.normalize({"model": "claude-sonnet-4-20250514",
+                             "input_tokens": 10**6, "output_tokens": 10**6})]
+        self.assertEqual(tu.summarize(rec, pricing)["total"]["cost_usd"], 18.0)
+
+    def test_unpriced_model_fails_budget_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "u.jsonl"
+            log.write_text(json.dumps({"model": "mystery-1", "input_tokens": 5,
+                                       "output_tokens": 5}) + "\n")
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(tu.main([str(log), "--budget", "100"]), 3)
+                self.assertEqual(tu.main([str(log)]), 0)  # report-only stays 0
+
+    def test_usage_object_and_cache_tokens(self):
+        rec = tu.normalize({"model": "claude-sonnet-4", "usage": {
+            "input_tokens": 10**6, "output_tokens": 0,
+            "cache_read_input_tokens": 10**6, "cache_creation_input_tokens": 10**6}})
+        self.assertEqual(rec["input_tokens"], 10**6)
+        pricing = tu.load_pricing(None)
+        # no cache rates in the table: billed at the input rate (3.00) each
+        self.assertEqual(tu.summarize([rec], pricing)["total"]["cost_usd"], 9.0)
+        pricing["claude-sonnet-4"].update(cache_read=0.30, cache_write=3.75)
+        self.assertAlmostEqual(tu.summarize([rec], pricing)["total"]["cost_usd"], 7.05)
+
     def test_json_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "report.json"

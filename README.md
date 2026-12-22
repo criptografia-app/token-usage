@@ -84,7 +84,7 @@ python3 token_usage.py usage.jsonl --format both \
 python3 token_usage.py day1.jsonl day2.jsonl --pricing my-pricing.json
 ```
 
-Exit codes: `0` within budget (or no budget set) · `2` over budget · `1` error.
+Exit codes: `0` within budget (or no budget set) · `2` over budget · `3` a model has no price, so the budget can't be verified · `1` error.
 
 ## Real output
 
@@ -196,7 +196,7 @@ object) or JSONL:
 | Flag | Default | Meaning |
 |---|---|---|
 | `logs` (positional, 1+) | — | Usage log file(s): `.json` or `.jsonl` |
-| `--budget USD` | none | Budget in USD; exit code `2` if total cost exceeds it |
+| `--budget USD` | none | Budget in USD; exit code `2` if total cost exceeds it, `3` if a model has no price |
 | `--pricing FILE` | built-in table | JSON pricing file overriding/extending defaults |
 | `--format markdown\|json\|both` | `markdown` | What to print to stdout |
 | `--output FILE` | — | Also write the markdown report to this file |
