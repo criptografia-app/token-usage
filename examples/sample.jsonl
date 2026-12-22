@@ -1,0 +1,5 @@
+{"model": "gpt-4o-mini", "input_tokens": 12000, "output_tokens": 800, "agent": "reviewer", "feature": "pr-review", "pr": "42"}
+{"model": "gpt-4o", "input_tokens": 45000, "output_tokens": 3200, "agent": "reviewer", "feature": "pr-review", "pr": "42"}
+{"model": "claude-sonnet-4", "prompt_tokens": 80000, "completion_tokens": 5000, "agent": "coder", "feature": "codegen", "pr": "43"}
+{"model": "gpt-4o-mini", "input_tokens": 3000, "output_tokens": 400, "tags": {"agent": "triage", "feature": "issue-triage", "pr": "43"}}
+{"model": "gemini-2.0-flash", "input_tokens": 200000, "output_tokens": 10000, "agent": "summarizer", "feature": "changelog", "pr": "44"}

@@ -1,0 +1,46 @@
+name: "token-usage"
+description: "Report LLM token cost per PR/agent/feature from usage logs, with a budget gate."
+author: "CRIPTOGRAFIA"
+branding:
+  icon: "dollar-sign"
+  color: "green"
+inputs:
+  log-path:
+    description: "Path to the usage log file (.json or .jsonl), relative to the repo."
+    required: true
+  budget-usd:
+    description: "Fail the job if total cost exceeds this many USD. Empty = report only."
+    required: false
+    default: ""
+  pricing-path:
+    description: "Optional JSON pricing file overriding the built-in table."
+    required: false
+    default: ""
+outputs:
+  total-cost-usd:
+    description: "Total cost in USD."
+    value: ${{ steps.report.outputs.total-cost-usd }}
+  over-budget:
+    description: "'true' if total cost exceeded budget-usd."
+    value: ${{ steps.report.outputs.over-budget }}
+runs:
+  using: "composite"
+  steps:
+    - id: report
+      shell: bash
+      env:
+        LOG_PATH: ${{ inputs.log-path }}
+        BUDGET_USD: ${{ inputs.budget-usd }}
+        PRICING_PATH: ${{ inputs.pricing-path }}
+      run: |
+        set +e
+        args=("$LOG_PATH" --output token-usage-report.md --json-output token-usage-report.json)
+        if [ -n "$BUDGET_USD" ]; then args+=(--budget "$BUDGET_USD"); fi
+        if [ -n "$PRICING_PATH" ]; then args+=(--pricing "$PRICING_PATH"); fi
+        python3 "${{ github.action_path }}/token_usage.py" "${args[@]}"
+        code=$?
+        if [ -f token-usage-report.md ] && [ -n "$GITHUB_STEP_SUMMARY" ]; then
+          cat token-usage-report.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+        # Exit 2 = over budget (fail the job); 1 = error; 0 = ok.
+        exit $code

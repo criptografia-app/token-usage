@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+token-usage-report.md
+token-usage-report.json
