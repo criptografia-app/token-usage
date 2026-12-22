@@ -10,12 +10,21 @@ Record fields (aliases accepted):
   output_tokens | completion_tokens
   agent, feature, pr | pull_request | pr_number
   tags: {agent, feature, pr, ...}   (nested alternative)
+  usage: {input_tokens, output_tokens, ...}   (API response shape)
+  cache_read_input_tokens, cache_creation_input_tokens   (Anthropic; billed
+      on top of input_tokens at the "cache_read" / "cache_write" rates, or at
+      the input rate when the pricing entry has none)
+
+Model names resolve exactly, then without a provider prefix ("anthropic/",
+"openai/") or a date suffix ("-20250514", "-2024-08-06"), then by the longest
+priced name they start with ("gpt-4o-mini-audio" -> "gpt-4o-mini").
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -48,18 +57,23 @@ def load_pricing(path: str | None) -> dict:
         # Accept {"model": {"input": x, "output": y}} or {"pricing": {...}}
         table = data.get("pricing", data)
         for model, rates in table.items():
-            pricing[model] = {"input": float(rates["input"]),
-                              "output": float(rates["output"])}
+            if model.startswith("_"):
+                continue  # "_comment" and similar keys
+            pricing[model] = {k: float(v) for k, v in rates.items()
+                              if k in ("input", "output", "cache_read", "cache_write")}
+            if "input" not in pricing[model] or "output" not in pricing[model]:
+                raise KeyError(f"pricing for {model!r} needs input and output")
     return pricing
 
 
 def _get(rec: dict, *names, default=None):
-    tags = rec.get("tags") if isinstance(rec.get("tags"), dict) else {}
+    nested = [rec.get(k) for k in ("tags", "usage") if isinstance(rec.get(k), dict)]
     for name in names:
         if rec.get(name) is not None:
             return rec[name]
-        if tags.get(name) is not None:
-            return tags[name]
+        for inner in nested:
+            if inner.get(name) is not None:
+                return inner[name]
     return default
 
 
@@ -68,6 +82,8 @@ def normalize(rec: dict) -> dict:
         "model": str(_get(rec, "model", default="unknown")),
         "input_tokens": int(_get(rec, "input_tokens", "prompt_tokens", default=0) or 0),
         "output_tokens": int(_get(rec, "output_tokens", "completion_tokens", default=0) or 0),
+        "cache_read_tokens": int(_get(rec, "cache_read_input_tokens", default=0) or 0),
+        "cache_write_tokens": int(_get(rec, "cache_creation_input_tokens", default=0) or 0),
         "agent": str(_get(rec, "agent", default="untagged")),
         "feature": str(_get(rec, "feature", default="untagged")),
         "pr": str(_get(rec, "pr", "pull_request", "pr_number", default="untagged")),
@@ -103,12 +119,31 @@ def parse_logs(paths: list[str]) -> list[dict]:
     return records
 
 
+_DATE_SUFFIX = re.compile(r"-(?:\d{8}|\d{4}-\d{2}-\d{2})$")
+
+
+def resolve_model(model: str, pricing: dict) -> str | None:
+    """Return the pricing key for a model name, or None if it has no price."""
+    if model in pricing:
+        return model
+    name = model.rsplit("/", 1)[-1]
+    name = _DATE_SUFFIX.sub("", name)
+    if name in pricing:
+        return name
+    prefixes = [k for k in pricing if name.startswith(k + "-")]
+    return max(prefixes, key=len) if prefixes else None
+
+
 def cost_of(rec: dict, pricing: dict) -> float | None:
-    rates = pricing.get(rec["model"])
-    if rates is None:
+    key = resolve_model(rec["model"], pricing)
+    if key is None:
         return None
+    rates = pricing[key]
     return (rec["input_tokens"] * rates["input"]
-            + rec["output_tokens"] * rates["output"]) / 1_000_000
+            + rec["output_tokens"] * rates["output"]
+            + rec.get("cache_read_tokens", 0) * rates.get("cache_read", rates["input"])
+            + rec.get("cache_write_tokens", 0) * rates.get("cache_write", rates["input"])
+            ) / 1_000_000
 
 
 def summarize(records: list[dict], pricing: dict) -> dict:
@@ -180,7 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("logs", nargs="+", help="usage log file(s): .json or .jsonl")
     ap.add_argument("--pricing", help="JSON pricing file overriding defaults")
     ap.add_argument("--budget", type=float, default=None,
-                    help="budget in USD; exit code 2 if total cost exceeds it")
+                    help="budget in USD; exit 2 if total cost exceeds it, "
+                         "exit 3 if some model has no price (budget unverifiable)")
     ap.add_argument("--format", choices=("markdown", "json", "both"),
                     default="markdown")
     ap.add_argument("--output", help="write markdown report to this file")
@@ -218,6 +254,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"OVER BUDGET: ${summary['total']['cost_usd']:.4f} > "
               f"${args.budget:.2f}", file=sys.stderr)
         return 2
+    if args.budget is not None and summary["unknown_models"]:
+        # Unpriced usage counts as $0, so "within budget" would be a guess.
+        print("BUDGET UNVERIFIED: no price for "
+              + ", ".join(summary["unknown_models"])
+              + "; add them with --pricing", file=sys.stderr)
+        return 3
     return 0
 
 

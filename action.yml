@@ -42,5 +42,5 @@ runs:
         if [ -f token-usage-report.md ] && [ -n "$GITHUB_STEP_SUMMARY" ]; then
           cat token-usage-report.md >> "$GITHUB_STEP_SUMMARY"
         fi
-        # Exit 2 = over budget (fail the job); 1 = error; 0 = ok.
+        # Exit 2 = over budget, 3 = unpriced model (budget unverifiable): fail the job; 1 = error; 0 = ok.
         exit $code
