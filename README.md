@@ -84,7 +84,7 @@ python3 token_usage.py usage.jsonl --format both \
 python3 token_usage.py day1.jsonl day2.jsonl --pricing my-pricing.json
 ```
 
-Exit codes: `0` within budget (or no budget set) · `2` over budget · `3` a model has no price, so the budget can't be verified · `1` error.
+Exit codes: `0` within budget (or no budget set) · `2` over budget · `1` error.
 
 ## Real output
 
@@ -196,7 +196,7 @@ object) or JSONL:
 | Flag | Default | Meaning |
 |---|---|---|
 | `logs` (positional, 1+) | — | Usage log file(s): `.json` or `.jsonl` |
-| `--budget USD` | none | Budget in USD; exit code `2` if total cost exceeds it, `3` if a model has no price |
+| `--budget USD` | none | Budget in USD; exit code `2` if total cost exceeds it |
 | `--pricing FILE` | built-in table | JSON pricing file overriding/extending defaults |
 | `--format markdown\|json\|both` | `markdown` | What to print to stdout |
 | `--output FILE` | — | Also write the markdown report to this file |
@@ -230,23 +230,37 @@ them — a report that quietly under-counts is worse than no report.
 Roadmap items are intentions, not commitments or dates. Issues and PRs that
 move them forward are very welcome.
 
-## Run with Docker
+## Research alignment — Anthropic `crypto-notes`
 
-Nothing to install locally. Every push to `main` publishes a multi-arch image
-(amd64 and arm64) that runs as a non-root user and needs no network access:
+In December 2026 Anthropic published
+[`crypto-notes`](https://github.com/anthropics/crypto-notes), a public set of
+cryptography research notes (rough, unpolished, CC0/MIT). We track it because
+it works on exactly the problems CRIPTOGRAFIA builds for: post-quantum
+signatures, threshold signing, and what happens to custody when the
+cryptography changes underneath it.
 
-- `ghcr.io/criptografia-app/token-usage`
-- `criptografia/token-usage` on Docker Hub
+**Honest framing:** the constructions below are *research we align our
+roadmap with* — they are **not implemented in this tool today**, and nothing
+here is an endorsement by Anthropic. Where a note maps to something this
+tool already does, we say so; where it is future work, we say that too.
 
-Tags: `latest` (main), `X.Y.Z` and `X.Y` for release tags, `sha-<short>` for each commit.
+Honest version first: **no `crypto-notes` note is about LLM cost
+accounting**, and this tool implements no cryptography. It exists because
+agents that move money or hold keys must also be accountable for what
+they spend — the FinOps half of the same governance problem the rest of
+the family addresses.
 
-```bash
-# report on a usage log, fail if it cost more than $25
-docker run --rm --network none -v "$PWD:/work:ro" ghcr.io/criptografia-app/token-usage usage.jsonl --budget 25
-```
+The one place the research touches this tool's roadmap: post-quantum
+operations are not free.
+[000001 — Threshold ML-DSA](https://github.com/anthropics/crypto-notes/blob/main/notes/000001-threshold-ml-dsa/README.md) works out, in bytes
+per signer per signature, what quorum signing costs under different trust
+assumptions — from a plain list of signatures to megabytes. When PRIVATE
+desks approve transactions by threshold signature, that cost belongs in
+the same per-agent budget view this tool already builds for LLM tokens.
+**Roadmap thinking, not a feature today.**
 
-The unit tests also run inside Docker: `docker build --target test .`
-(CI runs them on every push and pull request, then smoke-tests the image).
+What is true today: LLM usage logs in, cost by model/agent/feature/PR
+out, CI budget gate. Stdlib only, no account, no telemetry.
 
 ## FAQ
 
